@@ -1,0 +1,150 @@
+name: DNS plan preview
+run-name: DNS plan preview
+
+# pull_request_target: this workflow and every script it runs come from main, never from the pull request.
+# The pull request is read as Git objects only (scripts/pr_source.py); it is never checked out or executed.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dns-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      preview: ${{ steps.gate.outputs.preview }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Decide whether this pull request changes the sealed DNS source, and whether it may
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          DNS_OWNER_LOGIN: ${{ vars.DNS_OWNER_LOGIN }}
+          DNS_REPOSITORY_ID: ${{ vars.DNS_REPOSITORY_ID }}
+          DNS_DEPLOY_ENABLED: ${{ vars.DNS_DEPLOY_ENABLED }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id }}
+        run: python3 -m scripts.pr_source gate
+
+  preview:
+    needs: gate
+    if: needs.gate.outputs.preview == 'true'
+    environment: dns-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.2
+          tofu_wrapper: false
+      - name: Install pinned R2 SDK
+        run: python3 -m pip install --disable-pip-version-check boto3==1.43.123 botocore==1.43.123
+      - name: Install pinned age
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz
+          echo "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+      - name: Re-check the pull request and extract its sealed source as data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          DNS_OWNER_LOGIN: ${{ vars.DNS_OWNER_LOGIN }}
+          DNS_REPOSITORY_ID: ${{ vars.DNS_REPOSITORY_ID }}
+          DNS_DEPLOY_ENABLED: ${{ vars.DNS_DEPLOY_ENABLED }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id }}
+        run: python3 -m scripts.pr_source extract "$RUNNER_TEMP/pr-dns-source.json.age"
+      - name: Plan the pull request's source against production, read-only and without the state lock
+        id: preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          DNS_OWNER_LOGIN: ${{ vars.DNS_OWNER_LOGIN }}
+          DNS_REPOSITORY_ID: ${{ vars.DNS_REPOSITORY_ID }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.DNS_PREVIEW_CLOUDFLARE_READ_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DNS_PREVIEW_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DNS_PREVIEW_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_STATE_BUCKET: ${{ secrets.R2_STATE_BUCKET }}
+          R2_STATE_KEY: ${{ secrets.R2_STATE_KEY }}
+          DNS_AGE_RECIPIENT: ${{ vars.DNS_AGE_RECIPIENT }}
+          DNS_AGE_IDENTITY: ${{ secrets.DNS_AGE_IDENTITY }}
+          TF_WORKSPACE: default
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m scripts.pipeline preview "$RUNNER_TEMP/pr-dns-source.json.age"
+      - name: Keep the encrypted preview as evidence for the deploy and for owner review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dns-preview-${{ steps.preview.outputs.bundle_sha256 }}
+          path: |
+            .private/pipeline/dns.tfplan.age
+            .private/pipeline/manifest.json.age
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: true
+          overwrite: true
+
+  result:
+    # The one required status check: green when no preview was needed, or when the preview's plan passed.
+    needs: [gate, preview]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a clean gate and, where one was needed, a successful preview
+        env:
+          GATE: ${{ needs.gate.result }}
+          NEEDED: ${{ needs.gate.outputs.preview }}
+          PREVIEW: ${{ needs.preview.result }}
+        run: |
+          if [ "$GATE" = "success" ] && [ "$NEEDED" = "false" ] && [ "$PREVIEW" = "skipped" ]; then exit 0; fi
+          if [ "$GATE" = "success" ] && [ "$NEEDED" = "true" ] && [ "$PREVIEW" = "success" ]; then exit 0; fi
+          echo "DNS plan preview did not pass."; exit 1

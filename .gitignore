@@ -1,0 +1,26 @@
+.terraform/
+.private/
+.beads/interactions.jsonl
+__pycache__/
+*.py[cod]
+.DS_Store
+.env*
+*.tfvars
+*.tfvars.json
+credentials.tfrc.json
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.plan
+*.plan.json
+*.tfplan
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+
+# Beads issue tracking stays local
+.beads/

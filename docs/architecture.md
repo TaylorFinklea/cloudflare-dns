@@ -1,0 +1,70 @@
+# OpenTofu deployment architecture
+
+Decision updated 2026-11-03: the owner chose OpenTofu with GitHub Actions and rejected HCP Terraform. Earlier HCP proposals are superseded. No Atlantis server, HCP account, or AWS account is required.
+
+## Runtime and state
+
+Pin OpenTofu 1.13.2 and the Cloudflare provider. GitHub-hosted runners execute inventory, saved plans, import-only adoption, and approved ordinary DNS applies. Every privileged entry point requires a first-attempt run that the owner started in the context of `main`: a manual dispatch, the owner's own pull request, or the owner's push. The event, both actor identities and the run attempt are checked. PR checks use no deployment credentials.
+
+State lives in a private Cloudflare R2 Standard bucket at the verified account endpoint. The account ID, bucket and key are environment secrets (`R2_ACCOUNT_ID`, `R2_STATE_BUCKET`, `R2_STATE_KEY`), validated by `scripts/settings.py`. The bucket was created on 2026-11-03 and verified empty with public access disabled.
+
+The OpenTofu S3 backend requires `use_lockfile=true`; the sibling lock object must remain deletable. R2 documents atomic conditional writes used by native locking. GitHub workflow concurrency is an additional guard, never a replacement for the backend lock. Verify contention/release on a disposable probe key before initial adoption; never force-unlock without proving the former lock owner stopped. [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/), [R2 compatibility](https://developers.cloudflare.com/r2/api/s3/api/).
+
+R2 lacks S3 bucket versioning. State recovery therefore needs separate pre/post snapshots under `history/`, using unique content-derived keys and conditional creation. Conditional creation is append-only client behavior; it is not WORM protection. A separately verified R2 bucket-lock rule on `history/` can enforce retention. Never put retention rules on the current state or `.tflock` objects. Keep all state/snapshots private and use TLS; do not upload raw state or caches to GitHub artifacts. [R2 bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/).
+
+## Credentials and environments
+
+| Purpose | Credential scope | Destination |
+| --- | --- | --- |
+| Inventory, plan, state-only initial import, apply inventory preflight | Cloudflare `Zone Read` + `DNS Read`, all confirmed account zones including the moved zone if accessible | `dns-plan` and `dns-apply` environments |
+| Reviewed ordinary DNS changes | Cloudflare `Zone Read` + `DNS Write`, same confirmed zone scope | `dns-apply` environment |
+| State and native locks | R2 Object Read & Write, only the state bucket | Separate environment secrets in `dns-plan` and `dns-apply` |
+| Pull-request preview | Cloudflare `Zone Read` + `DNS Read`; R2 Object **Read only** on the state bucket; the age identity | `dns-preview` environment |
+| Source and artifact decryption (`DNS_AGE_IDENTITY`) | age X25519 identity; canonical copy in Bitwarden Secrets Manager | `dns-plan` and `dns-apply` environments |
+
+Both state credentials need read/write/delete for state and lock operations; a read-only DNS token does not make backend access read-only. The R2 token is bucket-wide, not prefix-scoped. No Workers write rights belong in this DNS pipeline.
+
+Environment deployment policies select branch `main` only, with no tag/PR access. Do not substitute repository/organization secrets. Both `dns-plan` and `dns-apply` now have the verified main-only policy after exact owner approval resolved the earlier automatic-review block. Enable the isolated backend probe and read-only inventory after checking their scoped credentials and environment boundaries. Enable production plan/apply gates only after full scope/source reconciliation and backend checks pass.
+
+Routine changes are approved by merging a pull request whose preview passed; the deploy then applies only what that preview showed (see below). The manual path keeps the original model: a fresh owner dispatch bound to an exact plan. Both are one-person approval. Public repositories can also add required reviewers to both environments, but with a single owner that is a second deliberate click, not independent review. Repository administrators and explicitly trusted maintainers remain security principals. [GitHub environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
+
+## Source, artifacts, and apply
+
+DNS resources, the independently approved account/zone scope, and the complete ownership manifest are versioned in this public repository as one age-encrypted bundle, `live/dns-source.json.age`. One bundle means a commit cannot carry a mismatched set. No zone name, hostname, record value or Cloudflare ID is readable in the tree; credentials, state, plans and raw inventory never enter Git at all. `example/` holds a synthetic zone in the same three-file layout, so credential-free CI and forks exercise the full validation path.
+
+Plan and apply decrypt the bundle on the runner into a private workspace (`scripts/sealed_source.py`). Because a pull request shows the bundle only as a binary change, two controls stand in for a readable diff. First, a strict schema (`validate_strict_source`) runs before OpenTofu ever parses the source: it accepts only `cloudflare_dns_record` resources with a fixed attribute set and their import blocks, and rejects providers, data sources, other resource types and any string OpenTofu would evaluate as a template. Second, the owner reviews the plaintext diff locally with `sealed_source diff` before sealing. A leak check (`scripts/leak_check.py`) derives the real identifiers from the decrypted source and refuses to seal, or to plan, while any of them appears in another tracked file. Preserve the untouched raw snapshot locally for reconciliation. A token-visible subset is not complete ownership proof. Unknown zones/records and unexpected ownership changes block planning/adoption.
+
+Saved plans contain prior state, and inventory contains every record including service-owned ones. Every repository reader can download Actions artifacts and there is no per-artifact ACL, so the plan, its manifest and the inventory are encrypted with age (pinned v1.3.2, verified by SHA-256) to the `DNS_AGE_RECIPIENT` public key before upload. The plan and apply jobs read `DNS_AGE_IDENTITY`, remove it from their environment before starting any child process (so OpenTofu does not inherit it), and pass it to `age` only on stdin. Same-user processes can still read the step's initial environment, as with any Actions secret. Owners decrypt locally with `scripts/review_artifact.py`, which fetches the identity from Bitwarden Secrets Manager and verifies the plan digest. Use one-day retention, no full plan/JSON/token output in logs, and no credential-bearing caches. Encryption gives confidentiality only; authenticity still comes from the GitHub provenance checks and the owner-approved plan SHA-256.
+
+All OpenTofu jobs pin and require `TF_WORKSPACE=default`. In OpenTofu 1.13.2, the S3 workspace list always includes `default`, so initialization skips the empty-state creation branch for this workspace even when its key is absent. That branch applies to missing non-default workspaces, which this repository does not support. The first import plan requires production state to remain absent before/after initialization and planning; its manifest binds that absence and the producing run's bootstrap provenance. Import apply rechecks absence through initialization and immediately before applying. Any unexpected state object, including an empty one, stops bootstrap for explicit reconciliation. Never automatically delete or reset production state. [OpenTofu 1.13.2 S3 workspace and state manager](https://github.com/opentofu/opentofu/blob/v1.13.2/internal/backend/remote-state/s3/backend_state.go).
+
+Apply verifies authenticated GitHub run/artifact provenance against the configured owner and repository ID, the reviewed full source SHA, backend identity/state fingerprint, complete source/scope hashes, age, binary SHA-256 and mode. Fresh complete inventory must match the plan-time live DNS fingerprint; this detects dashboard changes without confusing the planned desired values with the prior live values. ZIP transport digest and saved-plan binary digest cover different bytes. Reject unsafe payloads, stale state/source, substitutes and replays. Native state locking and saved-plan staleness checks remain mandatory. A failed or uncertain apply has no automatic retry; reconcile DNS/state, then obtain a fresh plan and approval.
+
+### Preview on pull requests, apply on merge
+
+`dns-preview.yml` runs on `pull_request_target`, so the workflow and every script come from `main`. The pull request is never checked out. `scripts/pr_source.py` fetches its commits as objects and reads two things: the list of paths it changes, and the blob at `live/dns-source.json.age` (a regular file, size-capped). A pull request that leaves the source alone needs no preview. One that changes it must be the owner's, from a branch of this repository, against `main`, and must change nothing else. That last rule is what makes the preview meaningful: `main`'s code on the pull request's bundle is exactly what will run after the merge.
+
+The preview plans with read-only credentials from its own `dns-preview` environment and without the state lock, so it cannot write state or DNS and cannot hold up a deploy. It enforces the same policy as a real plan, publishes only action counts, and uploads the encrypted plan and manifest as `dns-preview-<bundle digest>`.
+
+`dns-deploy.yml` runs on every push to `main`, so DNS converges on the sealed source even if an earlier run was superseded. Its plan job records three extra digests in the manifest: the sealed bundle, the pipeline (every file under `scripts/` and `.github/`, the pinned OpenTofu root and `.gitattributes`), and the normalized changes. A plan with no changes ends the run. Otherwise the job looks up a successful, first-attempt, owner-triggered preview run that produced an artifact named for this bundle, decrypts its manifest, and requires the same bundle, pipeline, policy, provider lock, backend, scope and changes. The change digest covers each record's before-values as well as its after-values, so a deploy refuses if DNS moved after the preview. The preview's manifest names its pull request; that pull request must be the owner's, merged into `main`, with the head commit that was previewed, and its merge must be part of the commit being deployed. The evidence is found through the owner's own recent preview runs, never by searching artifacts by name, because anyone can derive that name and a fork's workflow can upload artifacts under it. Without that evidence nothing is uploaded for the apply job.
+
+Before planning, the deploy reads its own run history. If the most recent deploy that got as far as applying did not finish that step cleanly, DNS and state may disagree, so the deploy stops and names the run. It resumes only after the owner sets `DNS_DEPLOY_RESUME_AFTER` to that run's ID, or after a later deploy succeeds.
+
+The apply job takes the artifact that the plan job of the same run uploaded, checks that the run is a first-attempt owner push run of the deploy workflow, and then performs every check of the manual apply: plaintext digest, manifest bindings, fresh state and live-inventory fingerprints, `main` unchanged, policy re-check, snapshots. A re-run is a second attempt and is refused, which replaces the manual path's run-history scan. `DNS_DEPLOY_ENABLED` freezes previews and deploys without disabling the manual path.
+
+Merge with the ordinary merge button as the owner. A merge performed by another actor (a merge queue or a bot) fails the trigger check and applies nothing.
+
+Operational limits, all of which fail closed:
+
+- Preview evidence lasts 7 days (artifact retention). Re-running a preview makes it a second attempt, which is refused and also invalidates the evidence of the first. In either case, push a new commit to the pull request or reopen it to get a fresh preview.
+- A pull request retargeted to `main` after it was opened gets no preview until a new commit or a reopen.
+- The manual workflows share the deploy's concurrency group. GitHub keeps one pending run per group, so starting a manual run while a deploy is queued cancels that deploy. The next push to `main` deploys the same source; check that it did.
+- Do not add required reviewers to `dns-preview`, `dns-plan` or `dns-apply` if you use automatic deploys: a run waiting for approval blocks previews, or lets a plan go stale.
+
+Each manual apply run records the producer run, artifact, binary digest and mode in its dispatch-derived run title. Before applying, authenticated history of the same workflow is checked for an earlier attempt with that approval tuple. A prior failed or uncertain attempt also consumes that plan. Deleting Actions run history weakens this guard; administrators must preserve it and reconcile uncertain operations rather than delete/retry them.
+
+History pagination fails closed on inconsistent or truncated results, including GitHub's 1,000-result filtered-query cap. The current check conservatively enumerates all apply history. If that cap is reached, review and implement a bounded history-query strategy before further applies; do not delete history to evade the guard.
+
+## Cost
+
+R2 was already active, with no billable usage shown during inspection. Standard storage currently includes 10 GB-month, 1 million Class A and 10 million Class B operations per month account-wide; above allowances, storage and requests are charged. Small state files are expected to fit the allowance, but other account usage matters. No paid plan upgrade or new subscription was purchased. GitHub Actions/artifact overages remain possible. [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).

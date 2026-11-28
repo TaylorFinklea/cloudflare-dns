@@ -1,0 +1,19 @@
+{
+  "account_id": "0123456789abcdef0123456789abcdef",
+  "format_version": 1,
+  "scope_complete": true,
+  "zones": [
+    {
+      "disposition": "adopt",
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "name": "example.com",
+      "status": "active"
+    },
+    {
+      "disposition": "adopt",
+      "id": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7",
+      "name": "example.net",
+      "status": "active"
+    }
+  ]
+}

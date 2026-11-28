@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "inventory_ids": [
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000001",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000002",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000003",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000004",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000005",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000006",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000007",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000008",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000009",
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a000000000000000000000000000000a",
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000001",
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000002",
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000003"
+  ],
+  "records": {
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000001": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000001_b4ee5457579e",
+      "disposition": "ordinary_dns",
+      "expected_type": "A"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000002": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000002_c8e27d0ec240",
+      "disposition": "ordinary_dns",
+      "expected_type": "AAAA"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000003": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000003_b834ef47b25c",
+      "disposition": "ordinary_dns",
+      "expected_type": "CNAME"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000004": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000004_4e8fd3a2a022",
+      "disposition": "ordinary_dns",
+      "expected_type": "CNAME"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000005": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000005_ebdd957a10b6",
+      "disposition": "ordinary_dns",
+      "expected_type": "A"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000006": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000006_0469157afe57",
+      "disposition": "ordinary_dns",
+      "expected_type": "MX"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000007": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000007_7bcfb8542bd4",
+      "disposition": "ordinary_dns",
+      "expected_type": "MX"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000008": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000008_84f86a042116",
+      "disposition": "ordinary_dns",
+      "expected_type": "TXT"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000009": {
+      "address": "cloudflare_dns_record.dns_a0000000000000000000000000000009_f77965491a40",
+      "disposition": "ordinary_dns",
+      "expected_type": "TXT"
+    },
+    "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a000000000000000000000000000000a": {
+      "disposition": "external_service",
+      "expected_metadata": {
+        "origin_worker_id": "example-api-worker",
+        "read_only": true
+      },
+      "expected_type": "AAAA",
+      "owner": "Cloudflare Workers parent resource",
+      "reason": "Created by the example-api Worker's custom domain; managed there."
+    },
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000001": {
+      "address": "cloudflare_dns_record.dns_b0000000000000000000000000000001_0b06c958445f",
+      "disposition": "ordinary_dns",
+      "expected_type": "CNAME"
+    },
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000002": {
+      "address": "cloudflare_dns_record.dns_b0000000000000000000000000000002_d8d3ffb50be5",
+      "disposition": "ordinary_dns",
+      "expected_type": "TXT"
+    },
+    "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000003": {
+      "disposition": "external_service",
+      "expected_metadata": {
+        "email_routing": true,
+        "read_only": true
+      },
+      "expected_type": "MX",
+      "owner": "Cloudflare Email Routing",
+      "reason": "Created and locked by Email Routing."
+    }
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "import": [
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000001",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000001_b4ee5457579e"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000002",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000002_c8e27d0ec240"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000003",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000003_b834ef47b25c"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000004",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000004_4e8fd3a2a022"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000005",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000005_ebdd957a10b6"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000006",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000006_0469157afe57"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000007",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000007_7bcfb8542bd4"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000008",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000008_84f86a042116"
+    },
+    {
+      "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0/a0000000000000000000000000000009",
+      "to": "cloudflare_dns_record.dns_a0000000000000000000000000000009_f77965491a40"
+    },
+    {
+      "id": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000001",
+      "to": "cloudflare_dns_record.dns_b0000000000000000000000000000001_0b06c958445f"
+    },
+    {
+      "id": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7/b0000000000000000000000000000002",
+      "to": "cloudflare_dns_record.dns_b0000000000000000000000000000002_d8d3ffb50be5"
+    }
+  ],
+  "resource": {
+    "cloudflare_dns_record": {
+      "dns_a0000000000000000000000000000001_b4ee5457579e": {
+        "content": "192.0.2.10",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.com",
+        "proxied": true,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "A",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000002_c8e27d0ec240": {
+        "content": "2001:db8::10",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.com",
+        "proxied": true,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000003_b834ef47b25c": {
+        "content": "example.com",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "www.example.com",
+        "proxied": true,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000004_4e8fd3a2a022": {
+        "content": "example-docs.pages.dev",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "docs.example.com",
+        "proxied": true,
+        "settings": {
+          "flatten_cname": false
+        },
+        "tags": [],
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000005_ebdd957a10b6": {
+        "content": "100.64.0.10",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "home.example.com",
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 300,
+        "type": "A",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000006_0469157afe57": {
+        "content": "mx1.mail.example.org",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.com",
+        "priority": 10,
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000007_7bcfb8542bd4": {
+        "content": "mx2.mail.example.org",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.com",
+        "priority": 20,
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000008_84f86a042116": {
+        "content": "\"v=spf1 include:_spf.mail.example.org ~all\"",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.com",
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_a0000000000000000000000000000009_f77965491a40": {
+        "content": "\"v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com\"",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "_dmarc.example.com",
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+      },
+      "dns_b0000000000000000000000000000001_0b06c958445f": {
+        "content": "example.com",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.net",
+        "proxied": true,
+        "settings": {
+          "flatten_cname": true
+        },
+        "tags": [],
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7"
+      },
+      "dns_b0000000000000000000000000000002_d8d3ffb50be5": {
+        "content": "\"v=spf1 include:_spf.mail.example.org -all\"",
+        "lifecycle": {
+          "prevent_destroy": true
+        },
+        "name": "example.net",
+        "proxied": false,
+        "settings": {},
+        "tags": [],
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7"
+      }
+    }
+  }
+}

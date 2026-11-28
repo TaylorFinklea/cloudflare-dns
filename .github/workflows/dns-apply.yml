@@ -1,0 +1,128 @@
+name: Apply approved DNS plan
+run-name: dns-apply|plan_run=${{ inputs.plan_run_id }}|artifact_id=${{ inputs.plan_artifact_id }}|plan_sha=${{ inputs.plan_sha256 }}|mode=${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        required: true
+        type: choice
+        options: [import-only, normal]
+      plan_run_id:
+        required: true
+        type: string
+      plan_artifact_id:
+        required: true
+        type: string
+      plan_source_sha:
+        required: true
+        type: string
+      plan_sha256:
+        required: true
+        type: string
+      confirmation:
+        description: 'Type APPLY <plan SHA-256> <mode>'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cloudflare-dns-production
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Check trusted dispatch, flags, reviewed source, and existing main-only environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          DNS_OWNER_LOGIN: ${{ vars.DNS_OWNER_LOGIN }}
+          DNS_REPOSITORY_ID: ${{ vars.DNS_REPOSITORY_ID }}
+          DNS_AUTOMATION_ENABLED: ${{ vars.DNS_AUTOMATION_ENABLED }}
+          DNS_APPLY_ENABLED: ${{ vars.DNS_APPLY_ENABLED }}
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from scripts.workflow_guard import check
+          from scripts.plan_artifact import ArtifactError
+          if os.environ.get('DNS_APPLY_ENABLED') != 'true':
+              raise ArtifactError('DNS saved-plan apply is disabled.')
+          mode = os.environ['REQUESTED_MODE']
+          if mode not in ('import-only', 'normal'):
+              raise ArtifactError('Requested apply mode is unsupported.')
+          environment = 'dns-plan' if mode == 'import-only' else 'dns-apply'
+          check(os.environ, os.environ,
+                ['live/dns-source.json.age'],
+                [environment])
+          PY
+
+  apply:
+    needs: guard
+    environment: ${{ inputs.mode == 'import-only' && 'dns-plan' || 'dns-apply' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.2
+          tofu_wrapper: false
+      - name: Install pinned R2 SDK
+        run: python3 -m pip install --disable-pip-version-check boto3==1.43.123 botocore==1.43.123
+      - name: Install pinned age
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz
+          echo "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+      - name: Apply exact approved binary plan once
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          DNS_OWNER_LOGIN: ${{ vars.DNS_OWNER_LOGIN }}
+          DNS_REPOSITORY_ID: ${{ vars.DNS_REPOSITORY_ID }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NAME: dns-apply|plan_run=${{ inputs.plan_run_id }}|artifact_id=${{ inputs.plan_artifact_id }}|plan_sha=${{ inputs.plan_sha256 }}|mode=${{ inputs.mode }}
+          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+          PLAN_ARTIFACT_ID: ${{ inputs.plan_artifact_id }}
+          PLAN_SOURCE_SHA: ${{ inputs.plan_source_sha }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+          PLAN_CONFIRMATION: ${{ inputs.confirmation }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets[inputs.mode == 'import-only' && 'DNS_PLAN_CLOUDFLARE_READ_TOKEN' || 'DNS_APPLY_CLOUDFLARE_READ_TOKEN'] }}
+          DNS_APPLY_CLOUDFLARE_WRITE_TOKEN: ${{ secrets.DNS_APPLY_CLOUDFLARE_WRITE_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets[inputs.mode == 'import-only' && 'DNS_PLAN_R2_ACCESS_KEY_ID' || 'DNS_APPLY_R2_ACCESS_KEY_ID'] }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets[inputs.mode == 'import-only' && 'DNS_PLAN_R2_SECRET_ACCESS_KEY' || 'DNS_APPLY_R2_SECRET_ACCESS_KEY'] }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_STATE_BUCKET: ${{ secrets.R2_STATE_BUCKET }}
+          R2_STATE_KEY: ${{ secrets.R2_STATE_KEY }}
+          DNS_AGE_IDENTITY: ${{ secrets.DNS_AGE_IDENTITY }}
+          TF_WORKSPACE: default
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: python3 -m scripts.pipeline apply "$REQUESTED_MODE"
