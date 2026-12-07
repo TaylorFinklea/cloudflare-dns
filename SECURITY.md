@@ -22,6 +22,8 @@ This repository is public and manages production DNS. The real records, zone nam
 | An apply fails part-way and the next merge applies on top of it | The deploy reads its own history first. After an apply step that did not finish cleanly it stops, and resumes only when the owner names that run in `DNS_DEPLOY_RESUME_AFTER`. |
 | A plan is replayed or goes stale | A deploy applies only the plan from its own run, on the first attempt. A manual apply requires that the apply-run history shows no earlier attempt for the same plan. In both, `main`, state and the live DNS fingerprint must be unchanged since planning. |
 | An unintended destroy or service takeover | `prevent_destroy`, a DNS-only plan policy, and a complete per-record ownership manifest that excludes service-owned records. |
+| Tokens are copied by hand, over-scoped, or never rotated | `bootstrap/` creates the five tokens as code with one narrow policy each and writes them straight into the environment secrets. The write token is limited to the zones the sealed source adopts. Rotation is one command and refuses to run while a workflow is active. |
+| The state that holds the token values is read or replaced | It lives in its own bucket that no pipeline token can reach, encrypted on the owner's machine before upload; the configuration refuses to run without the key, which exists only in Bitwarden. No workflow applies that root. |
 | Log leakage | OpenTofu output goes to private runner files. Logs show counts and digests only. |
 
 Repository administrators and anyone who can push to `main` are trusted principals. Protect `main` with a ruleset that requires pull requests, requires the `result` check of **DNS plan preview**, and allows no bypass.

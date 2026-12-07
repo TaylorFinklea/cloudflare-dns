@@ -64,7 +64,7 @@ Where the sensitive things live:
 | --- | --- |
 | Records, zone names, Cloudflare IDs | `live/dns-source.json.age`, encrypted to my age key |
 | age decryption key | Bitwarden Secrets Manager (canonical copy), plus an environment secret for the preview, plan and apply jobs |
-| Cloudflare API tokens (separate read and write) | GitHub environment secrets, environments restricted to `main` |
+| Cloudflare API tokens (separate read and write) | GitHub environment secrets, environments restricted to `main`; created and rotated by [`bootstrap/`](docs/credentials.md), never pasted by hand |
 | R2 state credentials, account ID, bucket, state key | GitHub environment secrets |
 | OpenTofu state and recovery snapshots | Private R2 bucket |
 | Saved plans and raw inventory | Actions artifacts, age-encrypted, kept 1 day (previews 7 days) |
@@ -119,7 +119,8 @@ To run the pipeline for your own zones, follow [docs/forking.md](docs/forking.md
 | `scripts/` | Sealing, leak check, inventory, validation, plan policy and pipeline orchestration (standard-library Python plus boto3 for R2) |
 | `tests/` | Safety tests on synthetic data |
 | `.github/workflows/` | The seven workflows above |
-| `docs/` | [Architecture](docs/architecture.md), [runbook](docs/adoption.md), [fork guide](docs/forking.md) |
+| `bootstrap/` | A separate OpenTofu root, run locally, that creates the pipeline's Cloudflare tokens and writes the GitHub secrets ([credentials as code](docs/credentials.md)) |
+| `docs/` | [Architecture](docs/architecture.md), [runbook](docs/adoption.md), [credentials](docs/credentials.md), [fork guide](docs/forking.md) |
 
 ## License and status
 

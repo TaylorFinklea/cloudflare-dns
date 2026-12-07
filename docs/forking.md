@@ -15,14 +15,16 @@ The sealed bundle `live/dns-source.json.age` is my real DNS source, encrypted to
 
 Create a dedicated private R2 Standard bucket, for example `yourname-dns-state`, with public access disabled. Choose a state key such as `dns/production.tfstate`. The `history/` and `probe/` prefixes are reserved for recovery snapshots and the backend probe. Optionally add an R2 bucket-lock rule on `history/` only; never put one on the state or `.tflock` objects.
 
-Create two R2 API tokens with **Object Read & Write** on that bucket only: one for `dns-plan` and one for `dns-apply`. Both need write access, because state locking writes lock objects.
+The pipeline needs three storage tokens on that bucket only: **Object Read & Write** for `dns-plan` and for `dns-apply` (state locking writes lock objects), and **Object Read only** for `dns-preview`. [Credentials as code](credentials.md) creates them for you.
 
 ## 2. Cloudflare API tokens
 
 | Token | Permissions | Zone scope | Stored in |
 | --- | --- | --- | --- |
-| Read | `Zone:Read`, `DNS:Read` | All zones in the account | `dns-plan` and `dns-apply` |
+| Read | `Zone:Read`, `DNS:Read` | All zones in the account | all three environments |
 | Write | `Zone:Read`, `DNS:Write` | Only the zones you adopt | `dns-apply` only |
+
+You do not have to keep hand-made tokens. A fresh fork has no sealed source yet, and `bootstrap/` reads its zone scope from the sealed source on `main`, so make the tokens by hand for the first adoption (steps 5 to 7). Once that is done, run [`bootstrap/`](credentials.md): it creates all five tokens with exactly these permissions, writes them and the three identifiers into the environment secrets, and you delete the hand-made ones.
 
 ## 3. age key in Bitwarden Secrets Manager
 
@@ -57,7 +59,7 @@ Protect `main` with a ruleset: require pull requests, require the status check `
 | `DNS_DEPLOY_RESUME_AFTER` | Unset. After a deploy fails while applying, set it to that run's ID once DNS and state are reconciled. A re-run of the failed run does not clear it |
 | `DNS_INVENTORY_ENABLED`, `DNS_BACKEND_PROBE_ENABLED`, `DNS_PLAN_ENABLED`, `DNS_APPLY_ENABLED`, `DNS_AUTOMATION_ENABLED` | `true` only while you intend to use that manual workflow |
 
-**Environment secrets:**
+**Environment secrets** (all but `DNS_AGE_IDENTITY` are written by [credentials as code](credentials.md), and that one by its `age-identity` command):
 
 | Environment | Secrets |
 | --- | --- |

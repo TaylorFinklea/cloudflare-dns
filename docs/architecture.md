@@ -19,6 +19,7 @@ R2 lacks S3 bucket versioning. State recovery therefore needs separate pre/post 
 | Inventory, plan, state-only initial import, apply inventory preflight | Cloudflare `Zone Read` + `DNS Read`, all confirmed account zones including the moved zone if accessible | `dns-plan` and `dns-apply` environments |
 | Reviewed ordinary DNS changes | Cloudflare `Zone Read` + `DNS Write`, same confirmed zone scope | `dns-apply` environment |
 | State and native locks | R2 Object Read & Write, only the state bucket | Separate environment secrets in `dns-plan` and `dns-apply` |
+| Creating and rotating all of the above | A short-lived token that may create account tokens, typed at a prompt and never stored; see [credentials as code](credentials.md) | The owner's workstation only |
 | Pull-request preview | Cloudflare `Zone Read` + `DNS Read`; R2 Object **Read only** on the state bucket; the age identity | `dns-preview` environment |
 | Source and artifact decryption (`DNS_AGE_IDENTITY`) | age X25519 identity; canonical copy in Bitwarden Secrets Manager | `dns-plan` and `dns-apply` environments |
 

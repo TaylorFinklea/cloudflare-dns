@@ -27,6 +27,11 @@ jobs:
         run: tofu validate -no-color
       - name: Validate the example DNS source end to end with OpenTofu
         run: python3 -m scripts.validate_source example
+      - name: Validate and test the credentials-as-code root with mocked providers
+        run: |
+          tofu -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+          tofu -chdir=bootstrap validate -no-color
+          tofu -chdir=bootstrap test -no-color
       - name: Install pinned age for the encrypted-artifact round-trip test
         run: |
           curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz
