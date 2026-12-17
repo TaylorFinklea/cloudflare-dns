@@ -313,6 +313,38 @@ class DeployOnMergeTests(unittest.TestCase):
         with patch.object(self, "api", side_effect=flaky):
             self.assertEqual(self.deploy_plan()["changes"], "true")
 
+    def test_refusal_names_the_check_that_rejected_each_preview(self):
+        with self.assertRaisesRegex(SafeError, "No preview of this exact bundle was found"):
+            self.deploy_plan()
+        self.preview()
+        real_api = self.api
+
+        def forbidden(path, token):
+            if path.endswith("pulls/{}".format(PR_NUMBER)):
+                raise ArtifactError("GitHub API metadata request failed with HTTP 403; response details were suppressed.")
+            return real_api(path, token)
+
+        with patch.object(self, "api", side_effect=forbidden):
+            with self.assertRaisesRegex(SafeError, r"1 candidate\(s\) rejected, 0 artifact lookup\(s\) failed: "
+                                                   r"merge check: .*HTTP 403"):
+                self.deploy_plan()
+
+        def unlisted(path, token):
+            if "/artifacts?name=dns-preview-" in path:
+                raise ArtifactError("GitHub API metadata request failed with HTTP 403; response details were suppressed.")
+            return real_api(path, token)
+
+        with patch.object(self, "api", side_effect=unlisted):
+            with self.assertRaisesRegex(SafeError, r"0 candidate\(s\) rejected, 1 artifact lookup\(s\) failed: "
+                                                   r"artifact lookup: .*HTTP 403"):
+                self.deploy_plan()
+        self.pull_record.update(merged=False)
+        with self.assertRaisesRegex(SafeError, "merge check: The previewed pull request was not merged"):
+            self.deploy_plan()
+        self.pull_record.update(merged=True, head=None)
+        with self.assertRaisesRegex(SafeError, "merge check: malformed data"):
+            self.deploy_plan()
+
     def test_merge_followed_by_later_commits_still_counts_when_main_contains_it(self):
         self.preview()
         self.pull_record["merge_commit_sha"] = "a" * 40
@@ -554,6 +586,22 @@ def setUpModule():
 
 def tearDownModule():
     _identity.stop()
+
+
+class GitHubApiErrorTests(unittest.TestCase):
+    def test_api_failures_report_the_http_status_and_nothing_else(self):
+        import urllib.error
+        from scripts import github_api
+
+        def refuse(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b"secret body"))
+
+        with self.assertRaises(ArtifactError) as raised:
+            github_api.get_json("/repos/owner/repo/pulls/7", "token", opener=refuse)
+        message = str(raised.exception)
+        self.assertIn("HTTP 403", message)
+        for leaked in ("secret body", "Forbidden", "/pulls/7", "token"):
+            self.assertNotIn(leaked, message)
 
 
 if __name__ == "__main__":

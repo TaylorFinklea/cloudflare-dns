@@ -51,6 +51,12 @@ jobs:
     environment: dns-plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Reading the previewed pull request confirms it was merged before its preview is trusted. A job-level
+    # block replaces the workflow's, so it repeats both of its scopes.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       changes: ${{ steps.plan.outputs.changes }}
       plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}

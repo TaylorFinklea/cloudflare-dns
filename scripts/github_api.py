@@ -24,7 +24,11 @@ def get_json(path, token, opener=urllib.request.urlopen):
         with opener(request, timeout=30) as response:
             data = response.read()
         return json.loads(data.decode("utf-8"))
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except urllib.error.HTTPError as exc:
+        # The status is diagnostic evidence (say 403 or 404 against an outage) and reveals nothing else.
+        raise ArtifactError("GitHub API metadata request failed with HTTP {}; response details were suppressed."
+                            .format(int(exc.code)))
+    except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError):
         raise ArtifactError("GitHub API metadata request failed; response details were suppressed.")
 
 

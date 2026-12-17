@@ -52,6 +52,16 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertLess(job.index("scripts.pr_source extract"), job.index("scripts.pipeline preview"))
         self.assertNotRegex(job, r"DNS_(PLAN|APPLY)_")  # previews never hold plan or apply credentials
 
+    def test_only_the_deploy_plan_job_can_read_pull_requests(self):
+        # `require_merged` reads the previewed pull request, so only the plan job is given this scope.
+        deploy = text("dns-deploy.yml")
+        jobs = deploy.index("\njobs:\n")
+        plan_start, apply_start = deploy.index("\n  plan:\n"), deploy.index("\n  apply:\n")
+        plan_job = deploy[plan_start:apply_start]
+        self.assertIn("\n    permissions:\n      contents: read\n      actions: read\n      pull-requests: read\n", plan_job)
+        for outside in (deploy[:jobs], deploy[jobs:plan_start], deploy[apply_start:]):
+            self.assertNotIn("pull-requests", outside)
+
     def test_deploy_applies_unless_the_plan_explicitly_reported_no_changes(self):
         deploy = text("dns-deploy.yml")
         self.assertIn("if: needs.plan.outputs.changes != 'false'", deploy)

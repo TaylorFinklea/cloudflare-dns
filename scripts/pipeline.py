@@ -524,25 +524,39 @@ def require_preview_evidence(identity, manifest, token):
     name = "dns-preview-" + manifest["bundle_sha256"]
     if not isinstance(workflow_id, int):
         raise SafeError("Preview evidence could not be looked up.")
-    for run, artifact in preview_candidates(name, token):
+    rejections, lookups = [], []
+    for run, artifact in preview_candidates(name, token, lookups):
+        check = "run"
         try:
             run_id = run["id"]
             verify_run(run, run_id, None, workflow_id, event="pull_request_target")
+            check = "artifact"
             verify_artifact_metadata(artifact, artifact["id"], run_id, name)
             _plan, cipher = extract_private_payload(download_archive(artifact["id"], token), artifact.get("digest"))
+            check = "decryption"
             encrypted = PRIVATE / "preview-manifest.json.age"
             _atomic_private_write(encrypted, cipher)
             evidence = parse_manifest(decrypt_file(encrypted, identity, MAX_MANIFEST_BYTES))
+            check = "evidence"
             pull = validate_preview_evidence(evidence, {**manifest, "workflow_id": workflow_id, "run_id": run_id})
+            check = "merge"
             require_merged(pull, manifest["source_sha"], token)
             return
-        except (ArtifactError, CryptoError, SafeError, KeyError, TypeError):
-            continue
+        except (ArtifactError, CryptoError, SafeError) as exc:
+            # These messages are fixed strings written for logs; none carries a response body or a DNS value.
+            rejections.append("{} check: {}".format(check, exc))
+        except (KeyError, TypeError, AttributeError):
+            rejections.append("{} check: malformed data".format(check))
+    reasons = sorted(set(rejections + lookups))
+    detail = ("No preview of this exact bundle was found." if not reasons else
+              "{} candidate(s) rejected, {} artifact lookup(s) failed: {}".format(
+                  len(rejections), len(lookups), " | ".join(reasons[:3])))
     raise SafeError("No successful preview covers this exact DNS source, pipeline and set of changes. "
-                    "Nothing was applied; use the manual plan and apply workflows, or open a new pull request.")
+                    "Nothing was applied; use the manual plan and apply workflows, or open a new pull request. "
+                    + detail)
 
 
-def preview_candidates(name, token):
+def preview_candidates(name, token, failures=None):
     """(run, artifact) pairs: artifacts with the preview's name, found through the owner's recent preview runs.
 
     Anyone can derive the name from the public bundle, and a fork's pull-request workflow can upload any
@@ -567,8 +581,11 @@ def preview_candidates(name, token):
             try:
                 found = get_json("/repos/{}/actions/runs/{}/artifacts?name={}&per_page=100".format(
                     repository, run["id"], name), token)
-            except ArtifactError:
-                continue  # one unreadable run must not hide a valid preview in another
+            except ArtifactError as exc:
+                # One unreadable run must not hide a valid preview in another, but it is reported if none passes.
+                if failures is not None:
+                    failures.append("artifact lookup: {}".format(exc))
+                continue
             artifacts = found.get("artifacts") if isinstance(found, dict) else None
             for artifact in artifacts if isinstance(artifacts, list) else []:
                 if isinstance(artifact, dict):
