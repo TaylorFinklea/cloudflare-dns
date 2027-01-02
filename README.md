@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/logo.webp" alt="cloudflare-dns logo" width="128" />
+</p>
+
 # Cloudflare DNS as reviewed code
 
 This repository runs my production Cloudflare DNS with [OpenTofu](https://opentofu.org/) and GitHub Actions: a change is planned on its pull request and applied when the pull request merges, and only if the plan made after the merge matches the one that was previewed. The repository is public, but the real zone is committed only as one [age](https://age-encryption.org/)-encrypted file, the sealed source, so it shows the whole pipeline without showing the inventory.
